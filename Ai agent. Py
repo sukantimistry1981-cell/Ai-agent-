@@ -1,0 +1,76 @@
+"""
+JARVIS - a simple chatbot assistant powered by Claude.
+
+Setup:
+    pip install anthropic
+    export ANTHROPIC_API_KEY="your-key-here"   # Windows: set ANTHROPIC_API_KEY=your-key-here
+
+Run:
+    python jarvis.py
+
+Type 'quit' to exit, 'reset' to clear the conversation.
+"""
+
+import anthropic
+
+MODEL = "claude-sonnet-5-5"
+
+SYSTEM_PROMPT = (
+    "You are JARVIS, a friendly and intelligent personal assistant. "
+    "Help with studies, science projects, technology, coding, daily planning "
+    "and general questions. Reply in Hindi or English, matching the language "
+    "the user writes in. Keep answers clear and concise. Never pretend to "
+    "perform actions you cannot actually perform."
+)
+
+client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY from your environment
+history = []  # the whole conversation, so JARVIS remembers context
+
+
+def ask(user_text):
+    history.append({"role": "user", "content": user_text})
+
+    reply = ""
+    with client.messages.stream(
+        model=MODEL,
+        max_tokens=1024,
+        system=SYSTEM_PROMPT,
+        messages=history,
+    ) as stream:
+        for chunk in stream.text_stream:
+            print(chunk, end="", flush=True)  # print words as they arrive
+            reply += chunk
+    print("\n")
+
+    history.append({"role": "assistant", "content": reply})
+
+
+def main():
+    print("JARVIS online. Type 'quit' to exit, 'reset' to start over.\n")
+    while True:
+        try:
+            text = input("You: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nGoodbye!")
+            break
+
+        if not text:
+            continue
+        if text.lower() in ("quit", "exit"):
+            print("Goodbye!")
+            break
+        if text.lower() == "reset":
+            history.clear()
+            print("Conversation cleared.\n")
+            continue
+
+        print("JARVIS: ", end="")
+        try:
+            ask(text)
+        except anthropic.APIError as e:
+            history.pop()  # drop the failed message so history stays valid
+            print(f"\n[Error: {e}]\n")
+
+
+if __name__ == "__main__":
+    main()
